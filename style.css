@@ -313,6 +313,58 @@ section { text-align: center; }
 .state-up .explosion { display: none; }
 .state-up .stage-caption { color: var(--green); }
 
+/* ---------- trend chart ---------- */
+.trend {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 18px;
+  padding: 28px;
+}
+.trend-chart-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 6;
+  margin: 20px 0 8px;
+  background: linear-gradient(180deg, rgba(255,77,77,0.04), transparent 70%);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+}
+.trend-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.trend-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.68rem;
+  color: var(--text);
+  background: rgba(5,6,15,0.85);
+  border: 1px solid var(--card-border);
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.trend-label .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.trend-label-peak .dot { background: var(--yellow); }
+.trend-label-current .dot {
+  background: #fff;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+.trend-label-current { border-color: rgba(255,255,255,0.4); }
+
 /* ---------- fair value meter ---------- */
 .fair-value {
   background: var(--card);
@@ -367,23 +419,60 @@ section { text-align: center; }
 /* ---------- comparison ---------- */
 .section-sub { color: var(--muted); margin-top: 0; }
 
-.comparison-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 14px;
-  margin: 24px 0;
+.leaderboard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 20px 0;
+  text-align: left;
 }
-.comp-card {
+.leaderboard-row {
+  display: grid;
+  grid-template-columns: 28px 1.4fr 1fr 1.6fr;
+  grid-template-areas: "rank name mcap kpi" "rank note note note";
+  align-items: center;
+  gap: 4px 12px;
   background: var(--card);
   border: 1px solid var(--card-border);
-  border-radius: 14px;
-  padding: 18px 14px;
+  border-radius: 12px;
+  padding: 12px 16px;
 }
-.comp-card .comp-name { font-weight: 700; margin: 0 0 4px; }
-.comp-card .comp-ticker { color: var(--muted); font-size: 0.72rem; }
-.comp-card .comp-profit { color: var(--green); font-size: 1.15rem; margin: 10px 0 2px; font-weight: 700; }
-.comp-card .comp-years { font-size: 0.8rem; color: var(--muted); }
-.comp-card .comp-years strong { color: var(--yellow); }
+.leaderboard-row.is-spcx {
+  border-color: var(--pink);
+  background: linear-gradient(90deg, rgba(255,46,136,0.12), var(--card) 40%);
+  box-shadow: 0 0 20px rgba(255,46,136,0.15);
+}
+.lb-rank {
+  grid-area: rank;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.is-spcx .lb-rank { color: var(--pink); }
+.lb-name {
+  grid-area: name;
+  font-weight: 700;
+  text-align: left;
+}
+.lb-ticker { color: var(--muted); font-weight: 400; font-size: 0.72rem; }
+.lb-mcap {
+  grid-area: mcap;
+  font-weight: 700;
+  text-align: left;
+}
+.lb-kpi {
+  grid-area: kpi;
+  font-size: 0.82rem;
+  text-align: left;
+  color: var(--muted);
+}
+.lb-note {
+  grid-area: note;
+  color: var(--muted);
+  font-size: 0.76rem;
+  text-align: left;
+  margin-top: 2px;
+}
 
 .fun-stat {
   max-width: 640px;
@@ -488,4 +577,12 @@ footer .disclaimer { color: #b7bce0; }
 @media (min-width: 720px) {
   .ticker-hero { grid-template-columns: 1fr 1fr; align-items: stretch; }
   .price-block { display: flex; flex-direction: column; justify-content: center; }
+}
+
+@media (max-width: 640px) {
+  .leaderboard-row {
+    grid-template-columns: 24px 1fr;
+    grid-template-areas: "rank name" "rank mcap" "rank kpi" "rank note";
+  }
+  .trend-chart-wrap { aspect-ratio: 4 / 3; }
 }

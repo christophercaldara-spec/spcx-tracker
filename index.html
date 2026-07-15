@@ -56,6 +56,17 @@
     </div>
   </section>
 
+  <section class="trend">
+    <h2>The Fall From Grace</h2>
+    <p class="section-sub" id="trend-summary">Loading price history…</p>
+    <div class="trend-chart-wrap" id="trend-chart-wrap">
+      <div id="trend-chart-svg"></div>
+      <div class="trend-label trend-label-peak" id="trend-label-peak" style="display:none"><span class="dot"></span>peak</div>
+      <div class="trend-label trend-label-current" id="trend-label-current" style="display:none"><span class="dot"></span>now</div>
+    </div>
+    <p class="note center">Daily closes since IPO (6/12/26), via Yahoo Finance.</p>
+  </section>
+
   <section class="fair-value">
     <h2>The $14 Reality Check</h2>
     <p>We built a valuation model. It involved a spreadsheet, a calculator, and vibes. Our number: <strong>$14/share</strong>.</p>
@@ -75,10 +86,11 @@
   </section>
 
   <section class="comparison">
-    <h2>Market Cap vs. Companies That Actually Make Money</h2>
-    <p class="section-sub">SPCX live market cap: <strong id="spcx-mcap">≈$--</strong> &nbsp;·&nbsp; SPCX 2025 net <strong class="bad">loss</strong> of <strong>$4.94B</strong> on $18.67B revenue</p>
+    <h2>Market Cap Leaderboard</h2>
+    <p class="section-sub">SPCX live market cap: <strong id="spcx-mcap">≈$--</strong> &nbsp;·&nbsp; here's who else is worth that much, and what they actually make.</p>
+    <p class="fun-stat" id="peer-callout">calculating…</p>
 
-    <div class="comparison-grid" id="comparison-grid"></div>
+    <div class="leaderboard" id="leaderboard"></div>
 
     <p class="fun-stat">🧮 Price-to-sales ratio at current price: <strong id="ps-ratio">--x</strong>. For reference, even the most hyped AI stocks rarely get to trade above ~30–40x sales. SPCX skipped the line.</p>
   </section>

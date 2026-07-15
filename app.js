@@ -3,7 +3,7 @@
 /* ============================================================
    CONFIG — the numbers behind the jokes.
    Financials are from SpaceX's June 2026 S-1/A SEC filing and
-   contemporaneous reporting. Comparable-company profits are
+   contemporaneous reporting. Comparable-company figures are
    recent public 2025 / trailing-12-month figures. Everything
    is approximate — see the footer for sources.
    ============================================================ */
@@ -20,19 +20,33 @@ const CONFIG = {
   // the moment a fetch succeeds.
   FALLBACK_PRICE: 136.08,
   FALLBACK_PREV_CLOSE: 139.14,
+  PEAK_PRICE_FALLBACK: 225.64,
+  PEAK_DATE_FALLBACK: "2026-06-16",
 
-  COMPARISONS: [
-    { name: "Apple", ticker: "AAPL", netIncome: 122.6e9, note: "iPhones, mostly." },
-    { name: "Microsoft", ticker: "MSFT", netIncome: 125.2e9, note: "Excel and the cloud." },
-    { name: "Alphabet", ticker: "GOOGL", netIncome: 160e9, note: "Ads. Just... ads." },
-    { name: "NVIDIA", ticker: "NVDA", netIncome: 159.6e9, note: "Selling shovels in the AI rush." },
-    { name: "Saudi Aramco", ticker: "2222.SR", netIncome: 104.7e9, note: "Oil. Lots of oil." },
+  // Real companies, roughly bracketing SPCX's post-IPO market-cap range,
+  // so wherever SPCX's live price lands it has real neighbors on both
+  // sides. netIncome is annual (2025 FY or recent TTM); revenue is
+  // included where a clean recent figure was available.
+  MARKET_CAP_PEERS: [
+    { name: "NVIDIA", ticker: "NVDA", marketCap: 4.74e12, netIncome: 159.6e9, revenue: null, note: "Sells the shovels for the AI gold rush." },
+    { name: "Alphabet", ticker: "GOOGL", marketCap: 4.34e12, netIncome: 160e9, revenue: 402.8e9, note: "Ads. Still just ads." },
+    { name: "Apple", ticker: "AAPL", marketCap: 4.30e12, netIncome: 122.6e9, revenue: 416.2e9, note: "iPhones, mostly." },
+    { name: "Microsoft", ticker: "MSFT", marketCap: 2.83e12, netIncome: 125.2e9, revenue: 281.7e9, note: "Excel and the cloud." },
+    { name: "Amazon", ticker: "AMZN", marketCap: 2.57e12, netIncome: 77.67e9, revenue: 716.9e9, note: "SPCX briefly passed this one on IPO week." },
+    { name: "TSMC", ticker: "TSM", marketCap: 2.0e12, netIncome: 62.85e9, revenue: 122.4e9, note: "Makes the chips everyone else takes credit for." },
+    { name: "Broadcom", ticker: "AVGO", marketCap: 1.9e12, netIncome: 23.13e9, revenue: 63.9e9, note: "Chips and enterprise software." },
+    { name: "Meta", ticker: "META", marketCap: 1.7e12, netIncome: 70.59e9, revenue: null, note: "The metaverse, allegedly, still." },
+    { name: "Saudi Aramco", ticker: "2222.SR", marketCap: 1.7e12, netIncome: 99e9, revenue: null, note: "Oil. Lots of oil." },
+    { name: "Tesla", ticker: "TSLA", marketCap: 1.4e12, netIncome: 3.794e9, revenue: 94.827e9, note: "Elon's other company. Also struggling, just less dramatically." },
+    { name: "Berkshire Hathaway", ticker: "BRK.A", marketCap: 1.0e12, netIncome: 72.54e9, revenue: null, note: "Warren Buffett reads 10-Ks for fun." },
   ],
 
   POLL_MS: 30_000,
   YAHOO_URL: "https://query1.finance.yahoo.com/v8/finance/chart/SPCX?range=1d&interval=5m",
+  HISTORY_URL: "https://query1.finance.yahoo.com/v8/finance/chart/SPCX?range=3mo&interval=1d",
   PROXY_PREFIX: "https://api.allorigins.win/raw?url=",
   STORAGE_KEY: "spcx-last-quote",
+  HISTORY_STORAGE_KEY: "spcx-history",
 };
 
 const DOWN_CAPTIONS = [
@@ -74,6 +88,8 @@ const ROASTS = [
    ============================================================ */
 let latestQuote = loadCachedQuote();
 let pollTimer = null;
+let historyPoints = []; // [{t: ms, price}], oldest -> newest
+let peakPoint = { t: Date.parse(CONFIG.PEAK_DATE_FALLBACK), price: CONFIG.PEAK_PRICE_FALLBACK };
 
 const el = {
   price: document.getElementById("price"),
@@ -89,8 +105,13 @@ const el = {
   fvMultiple: document.getElementById("fv-multiple"),
   fvSubmath: document.getElementById("fv-submath"),
   spcxMcap: document.getElementById("spcx-mcap"),
-  comparisonGrid: document.getElementById("comparison-grid"),
+  leaderboard: document.getElementById("leaderboard"),
+  peerCallout: document.getElementById("peer-callout"),
   psRatio: document.getElementById("ps-ratio"),
+  trendSummary: document.getElementById("trend-summary"),
+  trendChartSvg: document.getElementById("trend-chart-svg"),
+  trendLabelPeak: document.getElementById("trend-label-peak"),
+  trendLabelCurrent: document.getElementById("trend-label-current"),
   buyBtn: document.getElementById("buy-btn"),
   buyAnswer: document.getElementById("buy-answer"),
   lolNo: document.getElementById("lol-no"),
@@ -98,9 +119,9 @@ const el = {
   againBtn: document.getElementById("again-btn"),
 };
 
-buildComparisonCards();
 if (latestQuote) render(latestQuote, { fromCache: true });
 fetchAndRender();
+fetchAndRenderHistory();
 startPolling();
 
 el.refreshBtn.addEventListener("click", () => fetchAndRender());
@@ -117,7 +138,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 /* ============================================================
-   Data fetching
+   Data fetching — live price
    ============================================================ */
 function startPolling() {
   stopPolling();
@@ -186,7 +207,84 @@ function loadCachedQuote() {
 }
 
 /* ============================================================
-   Rendering
+   Data fetching — price history (for the trend chart)
+   ============================================================ */
+async function fetchAndRenderHistory() {
+  try {
+    const points = await fetchHistory();
+    if (points.length) {
+      historyPoints = points;
+      peakPoint = findPeak(points);
+      cacheHistory(points);
+    }
+  } catch (err) {
+    console.warn("SPCX history fetch failed:", err);
+  }
+
+  if (!historyPoints.length) {
+    const cached = loadCachedHistory();
+    if (cached && cached.length) {
+      historyPoints = cached;
+      peakPoint = findPeak(cached);
+    } else {
+      historyPoints = [
+        { t: Date.parse("2026-06-12"), price: 135 },
+        { t: Date.parse(CONFIG.PEAK_DATE_FALLBACK), price: CONFIG.PEAK_PRICE_FALLBACK },
+        { t: Date.parse("2026-07-08"), price: 148 },
+        { t: Date.now(), price: CONFIG.FALLBACK_PRICE },
+      ];
+      peakPoint = { t: Date.parse(CONFIG.PEAK_DATE_FALLBACK), price: CONFIG.PEAK_PRICE_FALLBACK };
+    }
+  }
+
+  renderTrend(latestQuote ? latestQuote.price : historyPoints[historyPoints.length - 1].price);
+}
+
+function findPeak(points) {
+  return points.reduce((max, p) => {
+    const high = typeof p.high === "number" ? p.high : p.price;
+    return high > max.price ? { t: p.t, price: high } : max;
+  }, { t: points[0].t, price: typeof points[0].high === "number" ? points[0].high : points[0].price });
+}
+
+async function fetchHistory() {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const url = CONFIG.PROXY_PREFIX + encodeURIComponent(CONFIG.HISTORY_URL);
+    const res = await fetch(url, { signal: controller.signal, cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    const result = data?.chart?.result?.[0];
+    const timestamps = result?.timestamp || [];
+    const closes = result?.indicators?.quote?.[0]?.close || [];
+    const highs = result?.indicators?.quote?.[0]?.high || [];
+    return timestamps
+      .map((t, i) => ({ t: t * 1000, price: closes[i], high: highs[i] }))
+      .filter((p) => typeof p.price === "number");
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function cacheHistory(points) {
+  try {
+    localStorage.setItem(CONFIG.HISTORY_STORAGE_KEY, JSON.stringify(points));
+  } catch {
+    /* storage unavailable, ignore */
+  }
+}
+function loadCachedHistory() {
+  try {
+    const raw = localStorage.getItem(CONFIG.HISTORY_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+/* ============================================================
+   Rendering — price, stage animation, fair value, leaderboard
    ============================================================ */
 function render(quote, { fromCache = false, error = false } = {}) {
   const { price, prevClose, time } = quote;
@@ -216,7 +314,8 @@ function render(quote, { fromCache = false, error = false } = {}) {
   el.psRatio.textContent = psRatio.toFixed(1) + "x";
 
   renderFairValue(price, marketCap);
-  renderComparisons(marketCap);
+  renderLeaderboard(marketCap);
+  if (historyPoints.length) renderTrend(price);
 }
 
 function updateStage(isDown) {
@@ -279,27 +378,138 @@ function renderFairValue(price, marketCap) {
     " — still generous, for a company that lost $4.9B last year.";
 }
 
-function buildComparisonCards() {
-  el.comparisonGrid.innerHTML = CONFIG.COMPARISONS.map(
-    (c) => `
-    <div class="comp-card">
-      <p class="comp-name">${c.name}</p>
-      <p class="comp-ticker">${c.ticker}</p>
-      <p class="comp-profit">+${formatUSD(c.netIncome)}/yr</p>
-      <p class="comp-years" data-ticker="${c.ticker}">calculating…</p>
-      <p class="note">${c.note}</p>
-    </div>`
-  ).join("");
+/* ---------- market cap leaderboard ---------- */
+function renderLeaderboard(spcxMarketCap) {
+  const spcxEntry = {
+    name: "SPCX",
+    ticker: "SPCX",
+    marketCap: spcxMarketCap,
+    netIncome: CONFIG.SPCX_2025_NET_LOSS,
+    revenue: CONFIG.SPCX_2025_REVENUE,
+    note: "That's it. That's the company.",
+    isSpcx: true,
+  };
+  const all = [...CONFIG.MARKET_CAP_PEERS, spcxEntry].sort((a, b) => b.marketCap - a.marketCap);
+  const spcxRank = all.findIndex((c) => c.isSpcx);
+
+  el.leaderboard.innerHTML = all.map((c, i) => leaderboardRowHTML(c, i + 1)).join("");
+
+  const above = all[spcxRank - 1]; // bigger than SPCX
+  const below = all[spcxRank + 1]; // smaller than SPCX
+  const lossStr = formatUSD(Math.abs(CONFIG.SPCX_2025_NET_LOSS));
+
+  let callout;
+  if (above && below) {
+    callout =
+      `Right now SPCX's market cap sits between <strong>${below.name}</strong> (${formatUSD(below.marketCap)}) ` +
+      `and <strong>${above.name}</strong> (${formatUSD(above.marketCap)}). ${below.name} turned a profit of ` +
+      `<strong class="good">${formatUSD(below.netIncome)}</strong> last year. SPCX lost <strong class="bad">${lossStr}</strong>.`;
+  } else if (!above) {
+    callout =
+      `SPCX is currently worth more than every company on this list — including ${below ? below.name : "NVIDIA"}, ` +
+      `the most valuable company on Earth. It still lost <strong class="bad">${lossStr}</strong> last year.`;
+  } else {
+    callout =
+      `SPCX has fallen below every company on this list, including ${above.name}. They all still beat it on one metric: ` +
+      `actually making money.`;
+  }
+  el.peerCallout.innerHTML = callout;
 }
 
-function renderComparisons(marketCap) {
-  CONFIG.COMPARISONS.forEach((c) => {
-    const years = marketCap / c.netIncome;
-    const node = el.comparisonGrid.querySelector(`[data-ticker="${CSS.escape(c.ticker)}"]`);
-    if (node) {
-      node.innerHTML = `SPCX's market cap = <strong>${years.toFixed(1)} years</strong> of ${c.name}'s entire profit`;
+function leaderboardRowHTML(c, rank) {
+  const profit = c.netIncome >= 0;
+  const pe = profit ? c.marketCap / c.netIncome : null;
+  const kpi = profit
+    ? `<span class="good">+${formatUSD(c.netIncome)}/yr</span> · P/E ${pe.toFixed(1)}x`
+    : `<span class="bad">${formatUSD(c.netIncome)}/yr</span> · P/E —`;
+  const revenueBit = c.revenue ? ` · ${formatUSD(c.revenue)} revenue` : "";
+  return `
+    <div class="leaderboard-row${c.isSpcx ? " is-spcx" : ""}">
+      <span class="lb-rank">${rank}</span>
+      <span class="lb-name">${c.isSpcx ? "🚀 " : ""}${c.name} <span class="lb-ticker">${c.ticker}</span></span>
+      <span class="lb-mcap">${formatUSD(c.marketCap)}</span>
+      <span class="lb-kpi">${kpi}${revenueBit}</span>
+      <span class="lb-note">${c.note}</span>
+    </div>`;
+}
+
+/* ---------- trend chart ---------- */
+function renderTrend(currentPrice) {
+  if (!historyPoints.length) return;
+
+  if (currentPrice > peakPoint.price) {
+    peakPoint = { t: Date.now(), price: currentPrice };
+  }
+
+  const points = historyPoints.slice();
+  points[points.length - 1] = { ...points[points.length - 1], price: currentPrice };
+
+  if (currentPrice >= peakPoint.price) {
+    el.trendSummary.innerHTML = `Currently sitting at an all-time high of <strong>$${currentPrice.toFixed(2)}</strong>. Front-run the crash accordingly.`;
+  } else {
+    const pct = ((peakPoint.price - currentPrice) / peakPoint.price) * 100;
+    const dateStr = new Date(peakPoint.t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    el.trendSummary.innerHTML = `Down <strong class="bad">${pct.toFixed(1)}%</strong> from its all-time high of <strong>$${peakPoint.price.toFixed(2)}</strong>, set ${dateStr}.`;
+  }
+
+  const { svg, peakPct, lastPct } = buildTrendChart(points, peakPoint);
+  el.trendChartSvg.innerHTML = svg;
+
+  el.trendLabelPeak.style.left = peakPct.x + "%";
+  el.trendLabelPeak.style.top = peakPct.y + "%";
+  el.trendLabelPeak.style.display = "";
+
+  el.trendLabelCurrent.style.left = lastPct.x + "%";
+  el.trendLabelCurrent.style.top = lastPct.y + "%";
+  el.trendLabelCurrent.style.display = "";
+}
+
+function buildTrendChart(points, peak) {
+  const prices = points.map((p) => p.price);
+  const minP = Math.min(...prices, peak.price) * 0.96;
+  const maxP = Math.max(...prices, peak.price) * 1.04;
+  const t0 = points[0].t;
+  const t1 = points[points.length - 1].t;
+  const span = Math.max(1, t1 - t0);
+
+  // inset slightly so edge labels (e.g. "now" at the last point) don't
+  // get clipped by the chart wrapper's overflow: hidden
+  const xPct = (t) => 3 + ((t - t0) / span) * 94;
+  const yPct = (price) => 100 - ((price - minP) / (maxP - minP)) * 100;
+
+  const coords = points.map((p) => [xPct(p.t), yPct(p.price)]);
+  const line = coords.map(([x, y], i) => (i === 0 ? "M" : "L") + x.toFixed(2) + "," + y.toFixed(2)).join(" ");
+  const area = line + ` L ${coords[coords.length - 1][0].toFixed(2)},100 L ${coords[0][0].toFixed(2)},100 Z`;
+
+  // peak marker uses the true intraday high (peak.price), not the
+  // closing-price line, so it can sit above the close on its day
+  let peakIdx = 0;
+  let minDiff = Infinity;
+  points.forEach((p, i) => {
+    const diff = Math.abs(p.t - peak.t);
+    if (diff < minDiff) {
+      minDiff = diff;
+      peakIdx = i;
     }
   });
+  const peakX = coords[peakIdx][0];
+  const peakY = yPct(peak.price);
+
+  const svg =
+    `<svg viewBox="0 0 100 100" preserveAspectRatio="none" class="trend-svg">` +
+    `<defs><linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">` +
+    `<stop offset="0%" stop-color="#ff4d4d" stop-opacity="0.4"/>` +
+    `<stop offset="100%" stop-color="#ff4d4d" stop-opacity="0"/>` +
+    `</linearGradient></defs>` +
+    `<path d="${area}" fill="url(#trendFill)" stroke="none"/>` +
+    `<path d="${line}" fill="none" stroke="#ff6161" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>` +
+    `</svg>`;
+
+  return {
+    svg,
+    peakPct: { x: peakX, y: peakY },
+    lastPct: { x: coords[coords.length - 1][0], y: coords[coords.length - 1][1] },
+  };
 }
 
 /* ============================================================
@@ -321,9 +531,10 @@ function showAnswer() {
    Helpers
    ============================================================ */
 function formatUSD(n) {
+  const sign = n < 0 ? "-" : "";
   const abs = Math.abs(n);
-  if (abs >= 1e12) return "$" + (n / 1e12).toFixed(2) + "T";
-  if (abs >= 1e9) return "$" + (n / 1e9).toFixed(2) + "B";
-  if (abs >= 1e6) return "$" + (n / 1e6).toFixed(2) + "M";
-  return "$" + n.toFixed(0);
+  if (abs >= 1e12) return sign + "$" + (abs / 1e12).toFixed(2) + "T";
+  if (abs >= 1e9) return sign + "$" + (abs / 1e9).toFixed(2) + "B";
+  if (abs >= 1e6) return sign + "$" + (abs / 1e6).toFixed(2) + "M";
+  return sign + "$" + abs.toFixed(0);
 }
