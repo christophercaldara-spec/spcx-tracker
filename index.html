@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SPCX Reality Check — Live Stock Tracker (LOL NO)</title>
+<meta name="description" content="Live SPCX (SpaceX) stock tracker. Real price, real losses, a real questionable trillion-dollar valuation. Should you buy? No." />
+
+<meta property="og:title" content="SPCX Reality Check — Live Stock Tracker" />
+<meta property="og:description" content="Watching a company that lost $4.9B last year get valued like it colonized Mars already. Live price, live math, zero chill." />
+<meta property="og:type" content="website" />
+<meta name="twitter:card" content="summary" />
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9A%80%3C/text%3E%3C/svg%3E" />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<div class="stars" aria-hidden="true"></div>
+
+<header class="site-header">
+  <div class="badge-live"><span class="dot"></span>LIVE-ISH</div>
+  <h1 class="logo">🚀 SPCX REALITY CHECK 🚀</h1>
+  <p class="tagline">Space Exploration Technologies Corp. — tracking the vibes since IPO day</p>
+</header>
+
+<main>
+
+  <section class="ticker-hero">
+    <div class="price-block">
+      <span class="ticker-symbol">NASDAQ: SPCX</span>
+      <div class="price-line">
+        <span id="price" class="price">$--.--</span>
+        <span id="change" class="change">-- --%</span>
+      </div>
+      <div class="meta-line">
+        <span id="last-updated">connecting to the launch pad…</span>
+        <button id="refresh-btn" type="button">↻ refresh</button>
+      </div>
+    </div>
+
+    <div class="animation-stage" id="animation-stage">
+      <div class="sky">
+        <div class="rocket" id="rocket">🚀</div>
+        <div class="explosion" id="explosion">💥</div>
+        <div class="smoke-wrap" id="smoke-wrap"></div>
+        <div class="particle-wrap" id="particle-wrap"></div>
+      </div>
+      <div class="ground"></div>
+      <p class="stage-caption" id="stage-caption">CALCULATING VIBES…</p>
+    </div>
+  </section>
+
+  <section class="fair-value">
+    <h2>The $14 Reality Check</h2>
+    <p>We built a valuation model. It involved a spreadsheet, a calculator, and vibes. Our number: <strong>$14/share</strong>.</p>
+
+    <div class="fv-meter">
+      <div class="fv-track">
+        <div class="fv-fill" id="fv-fill"></div>
+        <div class="fv-marker" style="left:0%"><span>$14</span></div>
+      </div>
+      <div class="fv-labels">
+        <span>$14 (us, being generous)</span>
+        <span id="fv-current">$-- (the market, being unhinged)</span>
+      </div>
+    </div>
+    <p class="fv-stat" id="fv-multiple">Currently trading at <strong>--x</strong> our estimate of fair value.</p>
+    <p class="fv-substat" id="fv-submath">At $14/share, this company would be worth about $183B. Still a lot, for a company that lost $4.9B last year!</p>
+  </section>
+
+  <section class="comparison">
+    <h2>Market Cap vs. Companies That Actually Make Money</h2>
+    <p class="section-sub">SPCX live market cap: <strong id="spcx-mcap">≈$--</strong> &nbsp;·&nbsp; SPCX 2025 net <strong class="bad">loss</strong> of <strong>$4.94B</strong> on $18.67B revenue</p>
+
+    <div class="comparison-grid" id="comparison-grid"></div>
+
+    <p class="fun-stat">🧮 Price-to-sales ratio at current price: <strong id="ps-ratio">--x</strong>. For reference, even the most hyped AI stocks rarely get to trade above ~30–40x sales. SPCX skipped the line.</p>
+  </section>
+
+  <section class="fundamentals">
+    <h2>Segment Breakdown (their own numbers, from the S-1)</h2>
+    <div class="segment-grid">
+      <div class="segment-card good">
+        <h3>🛰️ Starlink</h3>
+        <p class="segment-figure good">+$4.42B</p>
+        <p class="segment-detail">operating profit on $11.39B revenue</p>
+        <p class="note">The only part of this company that is, financially, a real business.</p>
+      </div>
+      <div class="segment-card">
+        <h3>🚀 Launch</h3>
+        <p class="segment-figure">~130</p>
+        <p class="segment-detail">Falcon 9 flights in 2025, ~$67–97M each</p>
+        <p class="note">Genuinely cool. Still not why the "AI" line below is on fire.</p>
+      </div>
+      <div class="segment-card bad">
+        <h3>🤖 "AI"</h3>
+        <p class="segment-figure bad">-$6.36B</p>
+        <p class="segment-detail">lost in 2025, alone</p>
+        <p class="note">Lost more by itself than the whole company's net loss. That takes effort.</p>
+      </div>
+    </div>
+    <p class="note center">Accumulated deficit: <strong>$41.3B</strong>. "Adjusted" EBITDA: <strong>$6.58B</strong> — adjusted for the small detail of actually losing money.</p>
+  </section>
+
+  <section class="buy-button-section">
+    <h2>The Only Question That Matters</h2>
+    <button id="buy-btn" class="buy-btn" type="button">SHOULD I BUY SPCX?</button>
+    <div id="buy-answer" class="buy-answer hidden">
+      <p class="lol-no" id="lol-no">LOL NO</p>
+      <p class="sub-roast" id="sub-roast"></p>
+      <button id="again-btn" class="again-btn" type="button">ask again</button>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p class="disclaimer">This is a satire / parody site made for laughs, not financial advice. Everything framed as opinion is opinion. Financial figures are real, sourced, and approximate — markets move, filings get restated, and none of this updates as fast as Elon's timelines slip.</p>
+  <p class="sources">Live price via Yahoo Finance. SPCX financials from the June 2026 S-1/A SEC filing and contemporaneous reporting (CNBC, Fortune, Yahoo Finance). Comparable-company profit figures via public 2025/TTM reporting (Visual Capitalist and others). All figures approximate as of July 2026.</p>
+  <p class="made-with">Made with spite, sarcasm, and zero shares of SPCX. Hosted for free because we're not paying for a domain to make fun of a trillion-dollar company.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
